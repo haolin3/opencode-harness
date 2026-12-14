@@ -1,55 +1,77 @@
 ---
-description: Inspect this Windows desktop and SSH cluster setup, then adapt the installed OpenCode harness locally
+description: Onboard this Windows desktop and SSH cluster setup, selectively import useful skills/facts from any prior OpenCode config, configure permissions, and adapt AGENTS.local.md and cluster-compute
 ---
-Read and follow the adaptation protocol below (also stored in `BOOTSTRAP.md` of the
-starter repository if present). Work methodically and keep all probes read-only until
-the user confirms what to configure.
+Read `ONBOARDING.md` (if the starter repository is in view) and follow the onboarding
+protocol below. Keep all probes read-only until the user confirms the proposed choices.
 
-1. **Check the local OpenCode installation**:
+1. **Check the OpenCode installation and inventory prior config (read-only)**:
    - Verify `~/.config/opencode/AGENTS.md`, `AGENTS.local.md`, `skills/`, `agents/`, and
      `commands/` are present.
    - Check `opencode --version` if available on PATH, and read `~/.config/opencode/opencode.json`
-     or `opencode.jsonc` without overwriting existing provider or model settings.
-   - Confirm `~/.config/opencode/AGENTS.local.md` is included in `instructions` (add it
-     safely only if missing, preserving existing JSON/JSONC comments and settings).
+     or `opencode.jsonc` (note whether V2 `permissions`/`shell`/`subagent` or V1
+     `permission`/`bash`/`task` schema is in use; never print API keys or tokens).
+   - Inventory any pre-existing files in `~/.config/opencode/_backup/` (if created by the
+     installer), existing custom skills/agents/commands in `~/.config/opencode/`, and
+     OpenCode fallback paths (`~/.claude/CLAUDE.md`, `~/.claude/skills/`,
+     `~/.agents/skills/`).
+   - Separate what you find into:
+     - **Skill-type items** (reusable domain/tool/platform skills worth keeping or
+       importing),
+     - **Factual/environment info** (hosts, paths, internal mirrors, hardware/tool facts
+       worth moving into `AGENTS.local.md` or `skills/cluster-compute/SKILL.md`),
+     - **Old behavioral rules/prompts** (leave in `_backup/`; do not merge wholesale
+       into `AGENTS.md`).
 
-2. **Probe the local desktop (read-only)**:
-   - Detect OS version, which shell this tool runs (PowerShell 5.1, PowerShell 7, Git Bash,
-     or WSL), and whether `git`, `python`/`python3`, `ssh`, `scp`, `rsync`, and `tar` are
-     available.
-   - Check `git config core.autocrlf` and verify whether `python "$HOME/.config/opencode/skills/write-core/scripts/prose-lint.py" --help` runs without errors.
+2. **Probe the local Windows desktop (read-only)**:
+   - Check drive free space (`C:` vs `D:` or other mounted volumes), OS version, active
+     shell (Git Bash, PowerShell 7, PowerShell 5.1, or WSL), and whether `git`,
+     `python`/`python3`, `ssh`, `scp`, `rsync`, and `tar` are available.
+   - Check `git config --global core.longpaths`, `git config --global core.autocrlf`,
+     `PYTHONUTF8`, and whether
+     `python "$HOME/.config/opencode/skills/write-core/scripts/prose-lint.py" --help`
+     runs without errors.
    - If `~/.ssh/config` exists, list only the `Host` alias names (never read or print
      private keys, passphrases, or credentials).
 
 3. **Ask the user once in plain chat text (never use a popup question tool)**:
-   Present one numbered list with recommended defaults covering only what cannot be
-   determined locally:
-   - Which SSH host alias(es) or cluster login nodes should be documented in
-     `skills/cluster-compute/SKILL.md`, and whether it is okay to run read-only SSH probes
-     (`uname`, accelerator query, scheduler check, `df -h`, `tmux`/`screen` check) on them.
-   - Where active research code normally lives (edited locally on Windows and synced to
-     the cluster, on a shared mount, or directly on the cluster).
-   - Whether web search works in this environment (if offline, `cold-reviewer` and
-     `write-paper-prep` will be adjusted to review from provided text and local files
-     only).
-   - Any timezone, internal git workflow, or model/subagent routing preferences to record
-     in `AGENTS.local.md`.
+   Present one numbered list with recommended defaults covering only open decisions:
+   - **Workspace root (`<Work>`)**: recommend a flat root on the drive with ample space
+     (e.g., `D:\Work` or `%USERPROFILE%\Work`), one kebab-case folder per project.
+   - **Selective import from prior config** (only if prior items were found): list the
+     specific existing skills and concrete environment facts worth importing, and confirm
+     leaving old behavioral rules out.
+   - **Permissions baseline**: recommend applying the V2 (or V1) template from
+     `ONBOARDING.md` (`question: deny`, `skill`/`subagent: allow`, `external_directory`
+     for `<Work>` and `~/.config/opencode`, secret `read` guards, routine `shell` allow
+     with `ask` on `git push *` / `rm -rf *` / `git reset --hard *` / `scancel *`, and
+     read-only overrides on `writer`, `reader`, `cold-reviewer`), plus setting `"shell"`
+     to Git Bash or PowerShell 7 if installed.
+   - **Local git tracking of `~/.config/opencode/`**: recommend running `git init` in
+     `~/.config/opencode/` (ignoring `opencode.json*` and `_backup/`) so future local
+     adaptations have full git history.
+   - **SSH cluster probing & workflow**: confirm which SSH `Host` alias(es) to probe
+     read-only (`uname`, `nvidia-smi`/`npu-smi`, scheduler commands, `df -h`,
+     `tmux`/`screen`), where project code normally lives (local Windows synced to cluster,
+     shared mount, or directly on cluster), whether web search works here, and timezone.
 
 4. **Apply local adaptations after the user replies**:
    - Run the approved read-only SSH probes with bounded timeouts (`ConnectTimeout=10`,
      `BatchMode=yes` when key-based auth is used).
-   - Fill in `~/.config/opencode/AGENTS.local.md` (replace every `[TBD]` placeholder with
-     observed facts).
-   - Fill in `~/.config/opencode/skills/cluster-compute/SKILL.md` with the real SSH
-     aliases, hardware (`nvidia-smi` / `npu-smi` / etc.), scheduler commands, code sync
-     pattern, storage/scratch paths, environment activation, and known traps.
-   - Check OpenCode's version and tighten read-only permissions on `writer`, `reader`,
-     and `cold-reviewer` if supported by the installed version (prefer `agents` overrides
-     in `opencode.json` using `permissions:` array in OpenCode v2 or `permission:` object
-     in v1, so local overrides persist across future `install.ps1` updates). If web
-     search is unavailable, record that in `AGENTS.local.md` and adjust `cold-reviewer`
-     settings accordingly.
-   - Report what was verified, which files were updated, and any remaining items that need
-     manual attention.
+   - Populate `~/.config/opencode/AGENTS.local.md` (replace every `[TBD]` placeholder
+     with observed desktop, workspace root, shell, and imported environment facts).
+   - Populate `~/.config/opencode/skills/cluster-compute/SKILL.md` with observed SSH
+     aliases, hardware, scheduler, code sync, storage paths, Python/conda activation, and
+     known quirks.
+   - Import only the confirmed skills and environment facts from prior config; do not
+     overwrite existing `provider`, `model`, `mcp`, or `plugin` blocks in `opencode.json`
+     / `opencode.jsonc`.
+   - Apply the confirmed `instructions`, `shell`, `permissions` (V2) or `permission` (V1),
+     and read-only subagent overrides into `opencode.json` / `opencode.jsonc` (saving a
+     `.bak` first).
+   - If approved, create `~/.config/opencode/.gitignore` (ignoring `opencode.json`,
+     `opencode.jsonc`, `*.bak`, `_backup/`, `node_modules/`), initialize git in
+     `~/.config/opencode/`, and make an initial local commit.
+   - Verify `prose-lint.py` works, confirm no `[TBD]` remains, and report a short summary
+     of what was configured and what stays open.
 
 $ARGUMENTS

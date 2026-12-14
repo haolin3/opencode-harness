@@ -1,9 +1,9 @@
 # Local machine and environment overrides (OpenCode)
 
 <!--
-Populated during `/adapt-harness` (see BOOTSTRAP.md).
+Populated during `/adapt-harness` (see ONBOARDING.md and BOOTSTRAP.md).
 Loaded automatically via `instructions` in `~/.config/opencode/opencode.json`.
-Keep machine-, shell-, network-, and cluster-specific notes here so updates to
+Keep machine-, shell-, network-, and cluster-specific facts here so updates to
 `AGENTS.md` do not overwrite local adaptations.
 -->
 

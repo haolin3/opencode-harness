@@ -1,18 +1,22 @@
 <#
 .SYNOPSIS
-Install or update the OpenCode research harness into %USERPROFILE%\.config\opencode.
+Install or update the OpenCode harness into %USERPROFILE%\.config\opencode.
 
 .DESCRIPTION
 Copies AGENTS.md, custom subagents, slash commands, and skills into the OpenCode global
-config directory. Preserves local adaptations (AGENTS.local.md,
-skills\cluster-compute\SKILL.md, and existing provider/model settings in opencode.json)
-unless -ForceLocal is specified.
+config directory. Before overwriting any differing pre-existing file, backs it up into
+<TargetDir>\_backup\<timestamp>\. Preserves AGENTS.local.md,
+skills\cluster-compute\SKILL.md, non-conflicting existing skills/agents/commands, and
+existing provider/model/MCP settings in opencode.json unless -ForceLocal is specified.
 
 .PARAMETER TargetDir
 Override the OpenCode config directory (default: $env:USERPROFILE\.config\opencode).
 
+.PARAMETER SkipExisting
+Do not overwrite any file that already exists in TargetDir; print skipped paths instead.
+
 .PARAMETER ForceLocal
-Overwrite existing AGENTS.local.md and skills\cluster-compute\SKILL.md with templates.
+Also overwrite existing AGENTS.local.md and skills\cluster-compute\SKILL.md (after backup).
 
 .PARAMETER DryRun
 Print planned actions without writing files.
@@ -20,6 +24,7 @@ Print planned actions without writing files.
 [CmdletBinding()]
 param(
     [string]$TargetDir = "",
+    [switch]$SkipExisting,
     [switch]$ForceLocal,
     [switch]$DryRun
 )
@@ -36,6 +41,10 @@ $RepoRoot = Split-Path -Parent $MyInvocation.MyCommand.Path
 $SrcRoot = Join-Path $RepoRoot "opencode"
 $LocalInstruction = "~/.config/opencode/AGENTS.local.md"
 $Utf8NoBom = New-Object System.Text.UTF8Encoding($false)
+$Timestamp = Get-Date -Format "yyyyMMdd-HHmmss"
+$BackupRoot = Join-Path (Join-Path $TargetDir "_backup") $Timestamp
+$script:BackupCount = 0
+$script:SkippedCount = 0
 
 if (-not (Test-Path -LiteralPath $SrcRoot)) {
     throw "Source directory not found: $SrcRoot"
@@ -51,8 +60,32 @@ function Ensure-Dir([string]$Path) {
     }
 }
 
-function Copy-FileSafe([string]$Source, [string]$Dest) {
+function Files-Equal([string]$PathA, [string]$PathB) {
+    $HashA = (Get-FileHash -LiteralPath $PathA -Algorithm SHA256).Hash
+    $HashB = (Get-FileHash -LiteralPath $PathB -Algorithm SHA256).Hash
+    return ($HashA -eq $HashB)
+}
+
+function Copy-FileManaged([string]$Source, [string]$Dest, [string]$RelPath) {
     Ensure-Dir (Split-Path -Parent $Dest)
+    if (Test-Path -LiteralPath $Dest) {
+        if (Files-Equal $Source $Dest) {
+            return
+        }
+        if ($SkipExisting) {
+            Write-Host "Skipping existing $RelPath (-SkipExisting)"
+            $script:SkippedCount++
+            return
+        }
+        $BackupDest = Join-Path $BackupRoot $RelPath
+        Ensure-Dir (Split-Path -Parent $BackupDest)
+        if ($DryRun) {
+            Write-Host "[dry-run] backup $Dest -> $BackupDest"
+        } else {
+            Copy-Item -LiteralPath $Dest -Destination $BackupDest -Force
+        }
+        $script:BackupCount++
+    }
     if ($DryRun) {
         Write-Host "[dry-run] copy $Source -> $Dest"
     } else {
@@ -63,13 +96,13 @@ function Copy-FileSafe([string]$Source, [string]$Dest) {
 Write-Host "Installing OpenCode harness into: $TargetDir"
 Ensure-Dir $TargetDir
 
-# 1. Core global rules (always updated)
-Copy-FileSafe (Join-Path $SrcRoot "AGENTS.md") (Join-Path $TargetDir "AGENTS.md")
+# 1. Core global rules (backed up if pre-existing copy differs)
+Copy-FileManaged (Join-Path $SrcRoot "AGENTS.md") (Join-Path $TargetDir "AGENTS.md") "AGENTS.md"
 
-# 2. Local override template (preserve once created)
+# 2. Local override template (preserve once created unless -ForceLocal)
 $LocalAgentsDest = Join-Path $TargetDir "AGENTS.local.md"
 if ($ForceLocal -or -not (Test-Path -LiteralPath $LocalAgentsDest)) {
-    Copy-FileSafe (Join-Path $SrcRoot "AGENTS.local.template.md") $LocalAgentsDest
+    Copy-FileManaged (Join-Path $SrcRoot "AGENTS.local.template.md") $LocalAgentsDest "AGENTS.local.md"
 } else {
     Write-Host "Preserving existing $LocalAgentsDest (pass -ForceLocal to reset)"
 }
@@ -81,7 +114,8 @@ foreach ($SubDir in @("agents", "commands")) {
     Ensure-Dir $DstDir
     foreach ($File in (Get-ChildItem -LiteralPath $SrcDir -File -Recurse)) {
         $Rel = $File.FullName.Substring($SrcDir.Length).TrimStart('\', '/')
-        Copy-FileSafe $File.FullName (Join-Path $DstDir $Rel)
+        $RelFromTarget = Join-Path $SubDir $Rel
+        Copy-FileManaged $File.FullName (Join-Path $DstDir $Rel) $RelFromTarget
     }
 }
 
@@ -99,7 +133,8 @@ foreach ($SkillDir in (Get-ChildItem -LiteralPath $SkillsSrc -Directory)) {
     }
     foreach ($File in (Get-ChildItem -LiteralPath $SkillDir.FullName -File -Recurse)) {
         $Rel = $File.FullName.Substring($SkillsSrc.Length).TrimStart('\', '/')
-        Copy-FileSafe $File.FullName (Join-Path $SkillsDst $Rel)
+        $RelFromTarget = Join-Path "skills" $Rel
+        Copy-FileManaged $File.FullName (Join-Path $SkillsDst $Rel) $RelFromTarget
     }
 }
 
@@ -180,4 +215,10 @@ if (Test-Path -LiteralPath $JsoncPath) {
 }
 
 Write-Host ""
-Write-Host "Done. Next: open OpenCode Desktop and run /adapt-harness (see BOOTSTRAP.md)."
+if ($script:BackupCount -gt 0) {
+    Write-Host "Backed up $($script:BackupCount) differing pre-existing file(s) to: $BackupRoot"
+}
+if ($script:SkippedCount -gt 0) {
+    Write-Host "Skipped $($script:SkippedCount) differing pre-existing file(s) (-SkipExisting)."
+}
+Write-Host "Done. Next: open OpenCode Desktop and run /adapt-harness (see ONBOARDING.md)."

@@ -1,11 +1,14 @@
 #!/usr/bin/env bash
-# Install or update the OpenCode research harness into ~/.config/opencode.
-# Preserves AGENTS.local.md, skills/cluster-compute/SKILL.md, and existing
-# provider/model settings in opencode.json unless --force-local is passed.
+# Install or update the OpenCode harness into ~/.config/opencode.
+# Automatically backs up any differing pre-existing files to
+# <target>/_backup/<timestamp>/ before overwriting. Preserves AGENTS.local.md,
+# skills/cluster-compute/SKILL.md, non-conflicting local skills, and existing
+# provider/model/MCP settings in opencode.json unless --force-local is passed.
 
 set -euo pipefail
 
 TARGET_DIR="${OPENCODE_CONFIG_DIR:-$HOME/.config/opencode}"
+SKIP_EXISTING=0
 FORCE_LOCAL=0
 DRY_RUN=0
 
@@ -14,6 +17,10 @@ while [ $# -gt 0 ]; do
     --target-dir)
       TARGET_DIR="$2"
       shift 2
+      ;;
+    --skip-existing)
+      SKIP_EXISTING=1
+      shift
       ;;
     --force-local)
       FORCE_LOCAL=1
@@ -24,7 +31,7 @@ while [ $# -gt 0 ]; do
       shift
       ;;
     -h|--help)
-      echo "Usage: ./install.sh [--target-dir DIR] [--force-local] [--dry-run]"
+      echo "Usage: ./install.sh [--target-dir DIR] [--skip-existing] [--force-local] [--dry-run]"
       exit 0
       ;;
     *)
@@ -37,6 +44,10 @@ done
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 SRC_ROOT="$SCRIPT_DIR/opencode"
 LOCAL_INSTR="~/.config/opencode/AGENTS.local.md"
+TIMESTAMP="$(date +%Y%m%d-%H%M%S)"
+BACKUP_ROOT="$TARGET_DIR/_backup/$TIMESTAMP"
+BACKUP_COUNT=0
+SKIPPED_COUNT=0
 
 if [ ! -d "$SRC_ROOT" ]; then
   echo "Source directory not found: $SRC_ROOT" >&2
@@ -51,22 +62,48 @@ run() {
   fi
 }
 
+copy_managed() {
+  local src="$1"
+  local dst="$2"
+  local rel="$3"
+
+  run mkdir -p "$(dirname "$dst")"
+  if [ -f "$dst" ]; then
+    if cmp -s "$src" "$dst"; then
+      return 0
+    fi
+    if [ "$SKIP_EXISTING" -eq 1 ]; then
+      echo "Skipping existing $rel (--skip-existing)"
+      SKIPPED_COUNT=$((SKIPPED_COUNT + 1))
+      return 0
+    fi
+    local bdst="$BACKUP_ROOT/$rel"
+    run mkdir -p "$(dirname "$bdst")"
+    run cp "$dst" "$bdst"
+    BACKUP_COUNT=$((BACKUP_COUNT + 1))
+  fi
+  run cp "$src" "$dst"
+}
+
 echo "Installing OpenCode harness into: $TARGET_DIR"
 run mkdir -p "$TARGET_DIR/agents" "$TARGET_DIR/commands" "$TARGET_DIR/skills"
 
 # 1. Core global rules
-run cp "$SRC_ROOT/AGENTS.md" "$TARGET_DIR/AGENTS.md"
+copy_managed "$SRC_ROOT/AGENTS.md" "$TARGET_DIR/AGENTS.md" "AGENTS.md"
 
-# 2. Local override template (preserve once created)
+# 2. Local override template (preserve once created unless --force-local)
 if [ "$FORCE_LOCAL" -eq 1 ] || [ ! -f "$TARGET_DIR/AGENTS.local.md" ]; then
-  run cp "$SRC_ROOT/AGENTS.local.template.md" "$TARGET_DIR/AGENTS.local.md"
+  copy_managed "$SRC_ROOT/AGENTS.local.template.md" "$TARGET_DIR/AGENTS.local.md" "AGENTS.local.md"
 else
   echo "Preserving existing $TARGET_DIR/AGENTS.local.md (pass --force-local to reset)"
 fi
 
 # 3. Subagents and commands
 for sub in agents commands; do
-  run cp -R "$SRC_ROOT/$sub/." "$TARGET_DIR/$sub/"
+  while IFS= read -r src_file; do
+    rel="${src_file#"$SRC_ROOT/"}"
+    copy_managed "$src_file" "$TARGET_DIR/$rel" "$rel"
+  done < <(find "$SRC_ROOT/$sub" -type f | sort)
 done
 
 # 4. Skills (preserve customized cluster-compute unless --force-local)
@@ -77,8 +114,10 @@ for skill_dir in "$SRC_ROOT"/skills/*; do
     echo "Preserving existing $TARGET_DIR/skills/cluster-compute/SKILL.md (pass --force-local to reset)"
     continue
   fi
-  run mkdir -p "$TARGET_DIR/skills/$skill_name"
-  run cp -R "$skill_dir/." "$TARGET_DIR/skills/$skill_name/"
+  while IFS= read -r src_file; do
+    rel="${src_file#"$SRC_ROOT/"}"
+    copy_managed "$src_file" "$TARGET_DIR/$rel" "$rel"
+  done < <(find "$skill_dir" -type f | sort)
 done
 
 # 5. Wire AGENTS.local.md into opencode.json without disturbing existing settings
@@ -161,4 +200,10 @@ EOF
 fi
 
 echo ""
-echo "Done. Next: open OpenCode Desktop and run /adapt-harness (see BOOTSTRAP.md)."
+if [ "$BACKUP_COUNT" -gt 0 ]; then
+  echo "Backed up $BACKUP_COUNT differing pre-existing file(s) to: $BACKUP_ROOT"
+fi
+if [ "$SKIPPED_COUNT" -gt 0 ]; then
+  echo "Skipped $SKIPPED_COUNT differing pre-existing file(s) (--skip-existing)."
+fi
+echo "Done. Next: open OpenCode Desktop and run /adapt-harness (see ONBOARDING.md)."
