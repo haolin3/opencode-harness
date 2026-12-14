@@ -53,6 +53,10 @@ protocol below. Keep all probes read-only until the user confirms the proposed c
      read-only (`uname`, `nvidia-smi`/`npu-smi`, scheduler commands, `df -h`,
      `tmux`/`screen`), where project code normally lives (local Windows synced to cluster,
      shared mount, or directly on cluster), whether web search works here, and timezone.
+   - **Optional reminders (Section 6 of `ONBOARDING.md`)**: mention only the ones relevant
+     to what you observed (for example: testing non-interactive `ssh -o BatchMode=yes` /
+     `ssh-agent`, recording internal package/model mirrors, noting team-repo branch rules,
+     or pinning fast vs. strong models per subagent if multiple models are configured).
 
 4. **Apply local adaptations after the user replies**:
    - Run the approved read-only SSH probes with bounded timeouts (`ConnectTimeout=10`,

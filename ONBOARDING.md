@@ -260,3 +260,35 @@ to `deny` or note offline mode in `AGENTS.local.md`.)*
 5. Open the project folder in OpenCode Desktop; for parallel code changes or branch
    experiments, create a `git worktree` (`worktrees` skill) and run long jobs through the
    remote scheduler or `tmux` (`long-jobs` skill).
+
+---
+
+## 6. Optional checks and reminders
+
+Not every setup needs all of these; check only what applies to your machine and team:
+
+- **Non-interactive SSH verification**: OpenCode runs `ssh` without an interactive TTY,
+  so a passphrase prompt or password challenge will hang until timeout. If using SSH
+  keys, start the Windows `ssh-agent` service, load your key, and test
+  `ssh -o BatchMode=yes -o ConnectTimeout=10 <host> true`. If login requires interactive
+  2FA or a jump-host password, note in `AGENTS.local.md` how sessions should connect or
+  when to ask the user.
+- **Solo repos vs. shared team repos**: the default `worktrees` and git rules assume a
+  solo project where merging verified work into `main` locally is fine. Inside a shared
+  team repository, override that in the project's `AGENTS.md` (work on a personal feature
+  branch, do not merge locally into shared `main`/`dev`, and follow the team's commit or
+  review conventions).
+- **Internal mirrors and offline caches**: if the desktop or compute nodes cannot reach
+  public PyPI, Conda, Docker Hub, or HuggingFace, record the internal mirrors and shared
+  weight/dataset cache paths in `AGENTS.local.md` and `skills/cluster-compute/SKILL.md`
+  (and disable `websearch`/`webfetch` if offline) so agents do not stall on timeouts.
+- **Code sync without `rsync` and keeping large files on the cluster**: Windows rarely
+  ships with `rsync`. When there is no shared mount, use an internal git remote or
+  `tar --exclude=.git --exclude=.worktrees -cf - . | ssh <host> "tar -xf - -C <dir>"`.
+  Keep datasets and checkpoints on cluster scratch, and pull only small logs, tables, or
+  plots back to the desktop.
+- **Multi-model routing**: if your OpenCode provider offers both a fast model and a
+  strong reasoning model, optionally pin `explore` to the fast model and keep the primary
+  agent plus `writer`, `reader`, and `cold-reviewer` on the strongest model via the
+  `agents` block in `opencode.json`.
+

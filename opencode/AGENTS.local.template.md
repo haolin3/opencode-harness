@@ -25,8 +25,12 @@ Keep machine-, shell-, network-, and cluster-specific facts here so updates to
 
 - See the `cluster-compute` skill (`~/.config/opencode/skills/cluster-compute/SKILL.md`)
   for SSH aliases, hardware, schedulers, code sync, and storage rules.
-- **Code sync pattern**: [TBD — local edit + sync to cluster / direct edit on cluster / shared mount]
+- **Code sync pattern**: [TBD — internal git / tar-over-ssh / rsync / shared mount]
+- **Artifact rule (optional)**: keep datasets and checkpoints on cluster scratch; pull
+  only small logs, tables, and plots back to the desktop.
 
-## Local workflow notes
+## Local workflow notes (optional)
 
-- [Add any workspace-specific conventions, internal git hosts, proxy notes, or project defaults here.]
+- **Internal mirrors / offline caches**: [TBD — internal PyPI, Conda, model caches, or omit if public internet works]
+- **Shared team repos**: [TBD — branch naming, PR/review flow, or commit rules when working inside a shared team repo]
+- [Add any other desktop-specific conventions, SSH auth notes, or project defaults here.]
