@@ -1,0 +1,38 @@
+# Wording that marks text as agent-written, with what to write instead.
+# Read by scripts/prose-lint.py. Columns (tab-separated): scope, regex (case-insensitive), advice.
+# scope "reply": wording that is almost never right even in chat replies.
+# scope "text": checked in finished texts, where agent working habits do not belong.
+
+reply	\b(both|each|two|three|four|five|all|control|treatment|baseline|ablation|per|other)[ -]arms?\b	Name experiment groups as people in the field do: runs, configs, settings, variants, baselines.
+reply	\bverdicts?\b	Say what was found: the result, the conclusion, or the decision.
+reply	\blanded\b	Say what happened: merged, committed, finished, arrived.
+text	\bcleanly\b	Drop it, or say what went right (no errors, no leakage, exact match).
+reply	\bplainly\b	Drop it.
+reply	\bload-bearing\b	Say what depends on it.
+reply	\bgenuinely\b	Drop it.
+reply	\b(to be honest|honestly|frankly|candidly)\b	Drop it and state the point.
+reply	\b(it'?s )?worth noting( that)?\b	Drop it and state the point.
+reply	\bto be clear\b	Drop it and state the point.
+reply	(?<!机械)(?<!手)臂(?!展)	实验组说 run、config、设置、变体或 baseline。
+reply	(^|\n)\s*[-*]?\s*(\*\*)?一句话(总结|结论|说)?(\*\*)?\s*[:：]	去掉这个标签,直接说结论。
+reply	(坦白说|说实话|老实说|诚实地说)	删掉,直接说。
+reply	(值得注意的是|需要指出的是|需要说明的是)	删掉,直接说那件事。
+text	\bcaveats?\b	Say the limitation itself, once, where it matters; otherwise drop it.
+text	\b(unverified|not verified|have not (checked|verified))\b	State what is known; leave out what the writer did or did not check.
+text	(未验证|未核实|没有核实|没有验证)	只写确定的内容,写作者自己核没核实不用告诉读者。
+text	\bnot (just|only|merely|simply)\b[^.\n]{0,60}\bbut\b	State the claim directly; keep a contrast only where it is the point.
+text	不是[^。\n]{1,14}而是	直接说是什么;只有对比本身是重点时才保留。
+text	\b(notably|crucially|importantly|critically)\b	Drop the emphasis word.
+text	\b(in summary|in short|to summarize|in conclusion)\b|\boverall,	End when the point is made; drop the closing summary.
+text	(总的来说|总之|综上所述|综上)	说完就停,不用收尾总结。
+text	干净	说清楚具体指什么(没有泄漏、没有报错、完全一致)。
+text	(试金石|核心密码|护城河|抓手|赋能|破局|撕开裂痕|看题下菜碟|真刀真枪|眼前一亮|死磕|硬仗|交卷时间|自底向上咬合)	改用冷静平实的工程表述，去掉自媒体/公关修辞。
+text	\b(delves? into|delving into)\b	Say examine, analyze, or study.
+text	\b(paradigm shifts?|game[- ]changer|groundbreaking|revolutionary)\b	State the concrete change or result without hype.
+text	\b(unprecedented|remarkable|extraordinary|dramatic(ally)?)\b	State the number or magnitude directly; drop the hype adjective.
+text	\b(seamlessly|effortlessly)\b	Say how it integrates or drop the adverb.
+text	\b(bridges? (the|a) (critical |key )?gap|fills? (a|the) (critical )?void)\b	State what was missing and what this method adds.
+text	\b(in the rapidly evolving|in today'?s fast[- ]paced)\b	Cut the throat-clearing opener; start with the problem.
+text	\b(unlocks? (new |the )?(potential|possibilities|capabilities)|paves? the way for)\b	State concretely what becomes possible.
+text	\b(testament to|underscores? the importance of|sheds? light on)\b	State what the result shows directly.
+text	\b(myriad|plethora|tapestry)\b	Use plain words (many, several, range of).

@@ -1,0 +1,7 @@
+# Ignore OS and editor clutter
+.DS_Store
+Thumbs.db
+*.bak
+__pycache__/
+*.pyc
+.venv/
